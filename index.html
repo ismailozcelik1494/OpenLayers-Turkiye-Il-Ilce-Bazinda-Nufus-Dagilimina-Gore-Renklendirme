@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Türkiye Coğrafi Sınırlar Harita Uygulaması</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Loading ekranı -->
+        <div id="loading" class="loading hidden">
+            <div class="loading-content">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Yükleniyor...</span>
+                </div>
+                <h4>Coğrafi Veriler Yükleniyor</h4>
+                <p id="loading-status">Veri kaynakları kontrol ediliyor...</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Sol Panel - Kontroller -->
+            <div class="col-lg-2 col-md-3">
+                <div class="controls-panel">
+                    <!-- API Seçimi -->
+                    <div class="api-selector">
+                        <h6><i class="fas fa-database"></i> Veri Kaynağı</h6>
+                        <select class="form-select form-select-sm" id="api-source">
+                            <option value="github">GitHub Repository</option>
+                            <option value="geoboundaries">GeoBoundaries</option>
+                            <option value="local">Yerel JSON Dosyalar</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary mt-2 w-100" onclick="switchAPI()">
+                            <i class="fas fa-sync-alt"></i> Değiştir
+                        </button>
+                    </div>
+
+                    <!-- Katman Kontrolleri -->
+                    <h4><i class="fas fa-layer-group"></i> Katman Kontrolleri</h4>
+
+                    <!-- Bölgeler -->
+                    <div class="layer-control">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="layer-bolgeler" checked>
+                            <label class="form-check-label fw-bold" for="layer-bolgeler">
+                                <i class="fas fa-map-marked-alt"></i> Bölgeler (7)
+                            </label>
+                        </div>
+                        <div class="dropdown-control mt-2">
+                            <select class="form-select form-select-sm" id="bolge-select">
+                                <option value="all">Tüm Bölgeler</option>
+                                <option value="marmara">Marmara Bölgesi</option>
+                                <option value="ege">Ege Bölgesi</option>
+                                <option value="akdeniz">Akdeniz Bölgesi</option>
+                                <option value="ic_anadolu">İç Anadolu Bölgesi</option>
+                                <option value="karadeniz">Karadeniz Bölgesi</option>
+                                <option value="dogu_anadolu">Doğu Anadolu Bölgesi</option>
+                                <option value="guneydogu_anadolu">Güneydoğu Anadolu Bölgesi</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- İller -->
+                    <div class="layer-control">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="layer-iller">
+                            <label class="form-check-label fw-bold" for="layer-iller">
+                                <i class="fas fa-city"></i> İller (81)
+                            </label>
+                        </div>
+                        <div class="dropdown-control mt-2">
+                            <select class="form-select form-select-sm" id="il-select" disabled>
+                                <option value="all">Tüm İller</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- İlçeler -->
+                    <div class="layer-control">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="layer-ilceler">
+                            <label class="form-check-label fw-bold" for="layer-ilceler">
+                                <i class="fas fa-building"></i> İlçeler
+                            </label>
+                        </div>
+                        <div class="dropdown-control mt-2">
+                            <select class="form-select form-select-sm" id="ilce-select" disabled>
+                                <option value="all">Önce bir il seçin</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Mahalleler -->
+                    <div class="layer-control">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="layer-mahalleler">
+                            <label class="form-check-label fw-bold" for="layer-mahalleler">
+                                <i class="fas fa-home"></i> Mahalleler
+                            </label>
+                        </div>
+                        <div class="dropdown-control mt-2">
+                            <select class="form-select form-select-sm" id="mahalle-select" disabled>
+                                <option value="all">Önce bir ilçe seçin</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Köyler -->
+                    <div class="layer-control">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="layer-koyler">
+                            <label class="form-check-label fw-bold" for="layer-koyler">
+                                <i class="fas fa-tree"></i> Köyler
+                            </label>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary w-100 mt-3" id="reset-view">
+                        <i class="fas fa-sync-alt"></i> Görünümü Sıfırla
+                    </button>
+
+                    <hr>
+
+                    <!-- Diğer Katmanlar -->
+                    <h4><i class="fas fa-layer-group"></i> Katman Açıklamaları</h4>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #e30a17; border-radius: 50%;"></div>
+                        <span>İl Merkezleri</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #0d6efd; border-radius: 50%;"></div>
+                        <span>İlçe Merkezleri</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #198754; border-radius: 50%;"></div>
+                        <span>Mahalle/Köy Merkezleri</span>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i> 
+                            Haritada herhangi bir yere tıklayarak detaylı bilgi alabilirsiniz.
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Orta Panel - Harita -->
+            <div class="col-lg-8 col-md-7">
+                <div class="header text-center">
+                    <h1><i class="turkey-flag fas fa-flag"></i> Türkiye Coğrafi Sınırlar Haritası</h1>
+                    <p class="lead">Bölgeler, İller, İlçeler, Mahalleler ve Köyleri görüntüleyin</p>
+                </div>
+                <div id="map-container">
+                    <div id="map"></div>
+                </div>
+                <div class="footer">
+                    <p>© 2024 Türkiye Coğrafi Sınırlar Harita Uygulaması | Leaflet ve Bootstrap kullanılarak geliştirilmiştir</p>
+                </div>
+            </div>
+
+            <!-- Sağ Panel - Bilgiler -->
+            <div class="col-lg-2 col-md-">
+                <div class="legend">
+                    <!-- Bölge Bilgileri -->
+                    <div class="region-info">
+                        <h3><i class="fas fa-info-circle"></i> Detaylı Bilgiler</h3>
+                        <div id="region-details">
+                            <p style="text-align: center; color: #7f8c8d; padding: 2rem;">
+                                Haritada bir bölgeye tıklayın ve detayları görün
+                            </p>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Bölge Renkleri -->
+                    <h4>🎨 Bölge Renkleri</h4>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FF6B6B"></div>
+                        <span>Marmara Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #4ECDC4"></div>
+                        <span>Ege Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #45B7D1"></div>
+                        <span>Akdeniz Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FFA07A"></div>
+                        <span>İç Anadolu Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #98D8C8"></div>
+                        <span>Karadeniz Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #F7DC6F"></div>
+                        <span>Doğu Anadolu Bölgesi</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #BB8FCE"></div>
+                        <span>Güneydoğu Anadolu Bölgesi</span>
+                    </div>
+
+                    <hr>
+
+                    <!-- İl ve İlçe Yoğunluk Renkleri -->
+                    <h4>🎨 İl ve İlçe Yoğunluk Renkleri</h4>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #8B0000"></div>
+                        <span>Çok yüksek</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #DC143C"></div>
+                        <span>Yüksek</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FF6347"></div>
+                        <span>Orta-yüksek</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FFA500"></div>
+                        <span>Orta</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FFD700"></div>
+                        <span>Orta-düşük</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #90EE90"></div>
+                        <span>Düşük</span>
+                    </div>
+
+                    <hr>
+
+                    <!-- İstatistikler -->
+                    <div class="region-stats">
+                        <h3>🏛️ Türkiye İstatistikleri</h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-value">7</div>
+                                <div class="stat-label">Coğrafi Bölge</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">81</div>
+                                <div class="stat-label">İl</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">85M</div>
+                                <div class="stat-label">Nüfus</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">783K</div>
+                                <div class="stat-label">Alan (km²)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="/script.js"></script>
+</body>
+</html>
